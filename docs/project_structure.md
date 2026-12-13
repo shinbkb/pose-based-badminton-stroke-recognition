@@ -3,7 +3,7 @@
 ## Phân chia trách nhiệm
 
 - `notebooks/`: phân tích tương tác, cấu hình, thử nghiệm và biểu đồ. Giữ nguyên output cũ để tham khảo; output chỉ phản ánh lần chạy trước khi tái cấu trúc.
-- `src/badminton_stroke/`: thư viện dùng lại, không tự chạy huấn luyện khi import. Mô hình ST-GCN dùng chung cho cả COCO 2D và H36M 3D, nhận adjacency qua constructor.
+- `src/badminton_stroke/`: thư viện dùng lại. Các thành phần ST-GCN còn trong source phục vụ thí nghiệm phân loại trước đây, không thuộc pipeline hiện tại YOLO26 Pose + MotionBERT.
 - `scripts/`: ba workflow xử lý dữ liệu xuất từ notebook.
 - `experiments/`: ba workflow huấn luyện và đánh giá xuất từ notebook; `runs/` chứa kết quả sinh ra.
 - `models/`: trọng số đầu vào, tách khỏi notebook. Checkpoint MotionBERT vẫn ở vị trí mà mã third-party yêu cầu.
@@ -21,9 +21,9 @@ Không sửa trực tiếp script được xuất nếu muốn giữ thay đổi
 | Preprocessing / RTMPose | `processed/manifests/`, `processed/joints_npy_balanced/` và status CSV |
 | YOLO26 | `processed/joints_npy_yolo26s_pose/`, `processed/scores_npy_yolo26s_pose/` và status CSV |
 | MotionBERT | `processed/joints_3d_motionbert/`, `processed/scores_h36m_motionbert/` và cache |
-| ST-GCN 2D | `experiments/runs/stgcn_v2/` |
-| ST-GCN MotionBERT | `experiments/runs/stgcn_v2_yolo26_motionbert/` |
-| Ablation | `experiments/runs/stgcn_ablation/<EXPERIMENT_NAME>/` |
+| ST-GCN 2D (thí nghiệm cũ) | `experiments/runs/stgcn_v2/` |
+| ST-GCN MotionBERT (thí nghiệm cũ) | `experiments/runs/stgcn_v2_yolo26_motionbert/` |
+| Ablation (thí nghiệm cũ) | `experiments/runs/stgcn_ablation/<EXPERIMENT_NAME>/` |
 
 Kết quả cũ trong `processed/stgcn*` không tự chuyển sang thư mục mới. Bảng so sánh ablation mới chỉ đọc `experiments/runs/stgcn_ablation/`. Các manifest và status cũ có thể chứa đường dẫn tuyệt đối theo máy; việc chuyển source không viết lại các tệp dữ liệu này.
 

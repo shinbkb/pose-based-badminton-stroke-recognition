@@ -1,6 +1,6 @@
 # Pose-Based Badminton Stroke Recognition
 
-Nhận dạng 18 động tác cầu lông từ chuỗi khớp người. Dự án có pipeline RTMPose/YOLO26 → pose 2D → MotionBERT pose 3D → ST-GCN, cùng các thí nghiệm ablation.
+Pipeline hiện tập trung trích xuất pose 2D bằng YOLO26 Pose và nâng chuỗi pose lên 3D bằng MotionBERT. Đầu ra hiện tại là keypoint 3D theo thời gian; bước phân loại kỹ thuật chưa nằm trong pipeline đang dùng. Các notebook ST-GCN là thí nghiệm trước đây được giữ để tham khảo kết quả.
 
 ## Cấu trúc dự án
 
@@ -54,27 +54,21 @@ python -m jupyter lab
 
 Mở notebook từ thư mục gốc hoặc `notebooks/`. Đường dẫn dữ liệu được tính từ vị trí source thay vì đường dẫn riêng của máy. Script có thể chạy bằng đường dẫn tuyệt đối từ thư mục khác.
 
-## Chạy pipeline
+## Chạy pipeline hiện tại
 
-Đặt dataset video theo lớp trong `data/`, với thư mục tên `VideoBadminton_Dataset`. Chạy lần lượt:
+Đặt dataset video theo lớp trong `data/`, với thư mục tên `VideoBadminton_Dataset`. Chạy lần lượt để tạo manifest, trích xuất keypoint 2D và nâng lên pose 3D:
 
 ```bash
 python scripts/preprocess_data.py --non-interactive
 python scripts/extract_yolo_pose.py --non-interactive
 python scripts/extract_motionbert_3d.py --non-interactive
-python experiments/train_stgcn_motionbert.py --non-interactive
 ```
 
 `preprocess_data.py` kế thừa cả phần tạo manifest và trích xuất RTMPose từ notebook gốc. Nếu chưa có `data.zip`, cần điền `GOOGLE_DRIVE_DATA_URL` trong notebook và xuất lại script. Với dữ liệu đã có, bước tải vẫn kiểm tra archive như notebook gốc; đọc hướng dẫn trong notebook trước khi chạy toàn bộ.
 
 Trích xuất MotionBERT yêu cầu mã nguồn, cấu hình và checkpoint có sẵn trong `third_party/MotionBERT/`, cùng joints/confidence YOLO 2D trong `processed/`.
 
-Các thí nghiệm khác:
-
-```bash
-python experiments/train_stgcn.py --non-interactive
-python experiments/run_stgcn_ablation.py --non-interactive
-```
+Các notebook và script ST-GCN bên dưới được giữ lại làm tư liệu cho thí nghiệm phân loại trước đây; chúng không thuộc pipeline hiện tại. Không cần chạy chúng để tạo đầu ra YOLO26 Pose + MotionBERT.
 
 Các script giữ thứ tự cell, bước thử mẫu, benchmark, biểu đồ và vòng lặp xử lý của notebook; chạy script sẽ chạy toàn bộ workflow. Tham số mô hình, số epoch và `EXPERIMENT_NAME` hiện vẫn được cấu hình trong notebook. `--non-interactive` chọn backend biểu đồ Agg; `--help` chỉ hiển thị hướng dẫn và không chạy pipeline.
 
