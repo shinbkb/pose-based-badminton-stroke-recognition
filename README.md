@@ -1,91 +1,99 @@
-# Pose-Based Badminton Stroke Recognition
+# Nhận dạng kỹ thuật cầu lông từ tư thế người chơi
 
-Pipeline hiện tập trung trích xuất pose 2D bằng YOLO26 Pose và nâng chuỗi pose lên 3D bằng MotionBERT. Đầu ra hiện tại là keypoint 3D theo thời gian; bước phân loại kỹ thuật chưa nằm trong pipeline đang dùng. Các notebook ST-GCN là thí nghiệm trước đây được giữ để tham khảo kết quả.
+Dự án nghiên cứu cách biểu diễn động tác cầu lông bằng chuỗi khớp cơ thể thay vì dùng trực tiếp toàn bộ ảnh video. Mã nguồn gồm phần chuẩn bị dữ liệu, trích xuất tư thế 2D bằng YOLO26 Pose, nâng tư thế lên 3D bằng MotionBERT và các thí nghiệm phân loại với ST-GCN.
 
-## Cấu trúc dự án
+**Phạm vi hiện tại:** pipeline đang sử dụng tạo ra chuỗi khớp 3D theo thời gian. Mã huấn luyện và đánh giá ST-GCN được giữ lại để tham khảo các thí nghiệm phân loại trước đây; hiện chưa có một lệnh duy nhất chạy trọn quy trình từ video đến nhãn kỹ thuật. Vì vậy, các tệp pose 3D không nên được hiểu là kết quả nhận dạng cuối cùng.
 
-```text
-badminton-stroke/
-├── notebooks/                         # Khám phá, trực quan hóa và cấu hình thí nghiệm
-│   ├── data-preprocessing.ipynb
-│   ├── yolov26pose.ipynb
-│   ├── motionbert_3d_extraction.ipynb
-│   ├── stgcn_experiments.ipynb
-│   ├── stgcn_experiments_motionbert.ipynb
-│   └── stgcn_ablation.ipynb
-├── src/badminton_stroke/              # Mã Python dùng lại
-│   ├── paths.py                       # Đường dẫn dự án tập trung
-│   ├── dataset.py                     # Dataset, augmentation và DataLoader
-│   └── models/
-│       ├── graphs.py                  # Đồ thị COCO và H36M
-│       └── stgcn.py                   # SpatialGraphConv, STGCNBlock, STGCNV2
-├── scripts/                           # Pipeline dữ liệu và trích xuất pose
-│   ├── preprocess_data.py
-│   ├── extract_yolo_pose.py
-│   └── extract_motionbert_3d.py
-├── experiments/                       # Chạy huấn luyện và đánh giá
-│   ├── train_stgcn.py
-│   ├── train_stgcn_motionbert.py
-│   ├── run_stgcn_ablation.py
-│   └── runs/                          # Kết quả mới, checkpoint và biểu đồ
-├── models/                            # Trọng số đầu vào; yolo26s-pose.pt
-├── data/                              # Video gốc (local)
-├── processed/                         # Manifest, pose, confidence và kết quả cũ
-├── third_party/MotionBERT/            # Mã, cấu hình và checkpoint MotionBERT
-├── tools/export_notebooks.py          # Xuất và kiểm tra đồng bộ notebook → Python
-├── tests/test_project_structure.py
-├── docs/project_structure.md
-├── dataset.py                         # Import tương thích cho mã cũ
-├── pyproject.toml
-└── uv.lock
-```
+## Dữ liệu và luồng xử lý
 
-Dữ liệu và kết quả cũ được giữ nguyên tại `processed/`; các lần huấn luyện mới ghi vào `experiments/runs/`. Việc tổ chức lại không xóa dữ liệu hoặc lịch sử Git.
+Dữ liệu đầu vào là video động tác cầu lông được tổ chức theo lớp trong thư mục data/VideoBadminton_Dataset. Bước tiền xử lý kiểm tra video, tạo danh sách mẫu và chia tập train, val, test theo nhóm nguồn video để hạn chế các clip cùng nguồn xuất hiện ở nhiều tập.
 
-## Môi trường
+| Bước | Đầu vào | Đầu ra chính |
+| --- | --- | --- |
+| Tiền xử lý | Video trong data/VideoBadminton_Dataset | Manifest trong processed/manifests/; dữ liệu RTMPose của thí nghiệm cũ trong processed/joints_npy_balanced/ |
+| YOLO26 Pose | Video và manifest | Tọa độ 17 khớp 2D và điểm tin cậy của tối đa hai người chơi trong processed/joints_npy_yolo26s_pose/ và processed/scores_npy_yolo26s_pose/ |
+| MotionBERT | Tọa độ và điểm tin cậy 2D từ YOLO | Chuỗi 17 khớp 3D theo chuẩn H36M và điểm tin cậy trong processed/joints_3d_motionbert/ và processed/scores_h36m_motionbert/ |
+| ST-GCN (thí nghiệm trước đây) | Chuỗi khớp 2D hoặc 3D | Checkpoint, bảng đánh giá và biểu đồ của từng lần chạy |
 
-Python 3.11–3.12; dùng môi trường và phiên bản phụ thuộc trong `pyproject.toml` / `uv.lock`:
+Các tệp pose được lưu theo tập dữ liệu và lớp. Một mẫu có nhiều khung hình; mỗi khung hình chứa tối đa hai người chơi và 17 khớp. Kết quả 2D có hai tọa độ x, y cho mỗi khớp; kết quả 3D có ba tọa độ. Điểm tin cậy được lưu riêng.
 
-```bash
+## Cấu trúc thư mục
+
+~~~text
+.
+├── data/                    Video gốc; không theo dõi bằng Git
+├── processed/               Manifest, pose, điểm tin cậy và kết quả xử lý
+├── models/                  Trọng số YOLO đầu vào
+├── third_party/MotionBERT/  Mã và cấu hình MotionBERT
+├── notebooks/               Notebook gốc của các workflow và thí nghiệm
+├── scripts/                 Script xuất từ notebook để xử lý dữ liệu
+├── experiments/             Script huấn luyện và đánh giá ST-GCN
+│   └── runs/                Đầu ra của các lần huấn luyện mới
+├── src/badminton_stroke/    Dataset, đường dẫn và mô hình dùng chung
+├── tools/                   Công cụ xuất và kiểm tra script từ notebook
+├── tests/                   Kiểm tra cấu trúc và mô hình
+├── docs/                    Quy ước tổ chức dự án
+├── pyproject.toml           Phụ thuộc Python
+└── uv.lock                  Phiên bản phụ thuộc đã khóa
+~~~
+
+File dataset.py ở thư mục gốc chỉ giữ tương thích với mã cũ. Phần triển khai được dùng chung nằm trong src/badminton_stroke/. Những script trong scripts/ và experiments/ được sinh từ notebook; nếu sửa workflow, hãy sửa notebook tương ứng rồi xuất lại script.
+
+## Chuẩn bị môi trường
+
+Dự án khai báo Python 3.11–3.12 và các gói phụ thuộc trong pyproject.toml, uv.lock. Chạy từ thư mục gốc của repository:
+
+~~~bash
 uv sync --frozen
 source .venv/bin/activate
-python -m jupyter lab
-```
+~~~
 
-Mở notebook từ thư mục gốc hoặc `notebooks/`. Đường dẫn dữ liệu được tính từ vị trí source thay vì đường dẫn riêng của máy. Script có thể chạy bằng đường dẫn tuyệt đối từ thư mục khác.
+Trước khi chạy, cần có:
 
-## Chạy pipeline hiện tại
+- Bộ video trong data/VideoBadminton_Dataset hoặc tệp data.zip hợp lệ ở thư mục gốc.
+- Trọng số YOLO tại models/yolo26s-pose.pt.
+- Mã nguồn MotionBERT tại third_party/MotionBERT/ và cấu hình configs/pose3d/MB_ft_h36m_global_lite.yaml.
+- Checkpoint MotionBERT tại third_party/MotionBERT/checkpoint/pose3d/FT_MB_lite_MB_ft_h36m_global_lite/. Checkpoint này không có sẵn trong thư mục dự án hiện tại.
 
-Đặt dataset video theo lớp trong `data/`, với thư mục tên `VideoBadminton_Dataset`. Chạy lần lượt để tạo manifest, trích xuất keypoint 2D và nâng lên pose 3D:
+Lưu ý: mục third_party/MotionBERT đang được Git ghi như một submodule, nhưng repository hiện chưa có tệp .gitmodules. Khi clone trên máy khác, cần tự chuẩn bị thư mục MotionBERT cho đến khi cấu hình submodule được hoàn thiện.
 
-```bash
+## Chạy pipeline tạo pose
+
+~~~bash
 python scripts/preprocess_data.py --non-interactive
 python scripts/extract_yolo_pose.py --non-interactive
 python scripts/extract_motionbert_3d.py --non-interactive
-```
+~~~
 
-`preprocess_data.py` kế thừa cả phần tạo manifest và trích xuất RTMPose từ notebook gốc. Nếu chưa có `data.zip`, cần điền `GOOGLE_DRIVE_DATA_URL` trong notebook và xuất lại script. Với dữ liệu đã có, bước tải vẫn kiểm tra archive như notebook gốc; đọc hướng dẫn trong notebook trước khi chạy toàn bộ.
+**Bước 1 — tiền xử lý.** Script tạo manifest và thực hiện cả phần RTMPose kế thừa từ notebook gốc. Hiện script vẫn kiểm tra data.zip trước khi dùng dữ liệu đã giải nén. Nếu chỉ có thư mục video mà không có data.zip, script sẽ yêu cầu điền GOOGLE_DRIVE_DATA_URL trong notebooks/data-preprocessing.ipynb và xuất lại script. Đây là giới hạn của workflow hiện tại.
 
-Trích xuất MotionBERT yêu cầu mã nguồn, cấu hình và checkpoint có sẵn trong `third_party/MotionBERT/`, cùng joints/confidence YOLO 2D trong `processed/`.
+**Bước 2 — YOLO26 Pose.** Script đọc video theo manifest, tìm tối đa hai người trong mỗi khung hình và lưu tọa độ 2D cùng điểm tin cậy. Cần có trọng số YOLO ở đường dẫn nêu trên.
 
-Các notebook và script ST-GCN bên dưới được giữ lại làm tư liệu cho thí nghiệm phân loại trước đây; chúng không thuộc pipeline hiện tại. Không cần chạy chúng để tạo đầu ra YOLO26 Pose + MotionBERT.
+**Bước 3 — MotionBERT.** Script đọc đầu ra YOLO, chuyển thứ tự khớp sang H36M và dự đoán tư thế 3D. Cần có mã, cấu hình và checkpoint MotionBERT trước khi chạy. Nếu thiếu một trong các thành phần đó, script sẽ dừng và báo đường dẫn cần bổ sung.
 
-Các script giữ thứ tự cell, bước thử mẫu, benchmark, biểu đồ và vòng lặp xử lý của notebook; chạy script sẽ chạy toàn bộ workflow. Tham số mô hình, số epoch và `EXPERIMENT_NAME` hiện vẫn được cấu hình trong notebook. `--non-interactive` chọn backend biểu đồ Agg; `--help` chỉ hiển thị hướng dẫn và không chạy pipeline.
+Tùy chọn --non-interactive dùng backend vẽ biểu đồ không cần cửa sổ đồ họa. Các script giữ cả bước thử mẫu, trực quan hóa và xử lý toàn bộ dữ liệu như notebook, nên thời gian chạy và tài nguyên cần thiết có thể lớn. Dùng --help để xem cách gọi mà không chạy workflow.
 
-## Cập nhật mã và kiểm tra
+## Thí nghiệm phân loại ST-GCN
 
-Mô hình và đường dẫn dùng chung được sửa trực tiếp trong `src/badminton_stroke/`. Các workflow được sửa trong notebook rồi xuất lại:
+Ba script trong experiments/ lưu các thí nghiệm trước đây:
 
-```bash
-python tools/export_notebooks.py
+- train_stgcn.py: phân loại từ pose 2D.
+- train_stgcn_motionbert.py: phân loại từ pose 3D do MotionBERT tạo ra.
+- run_stgcn_ablation.py: so sánh các cách tạo đặc trưng đầu vào.
+
+Chúng không cần chạy để tạo pose 3D. Cấu hình như số epoch, batch size và tên thí nghiệm hiện nằm trong notebook/script tương ứng; đầu ra của lần chạy mới được ghi vào experiments/runs/. Trước khi so sánh kết quả phân loại, cần kiểm tra số mẫu và số lớp trong từng tập dữ liệu: manifest hiện có 18 lớp ở train và val nhưng 17 lớp ở test.
+
+## Kiểm tra và phát triển
+
+~~~bash
 python tools/export_notebooks.py --check
 python -m unittest discover -s tests -v
-```
+~~~
 
-Để import package trong mã riêng mà chưa cài package, thêm `src/` vào `PYTHONPATH`:
+Nếu thay đổi notebook, chạy python tools/export_notebooks.py để tạo lại script rồi kiểm tra bằng --check. Để dùng trực tiếp package từ source tree khi chưa cài đặt nó:
 
-```bash
+~~~bash
 PYTHONPATH=src python -c 'from badminton_stroke.models.stgcn import STGCNV2'
-```
+~~~
 
-Chi tiết quy ước: [docs/project_structure.md](docs/project_structure.md).
+Xem thêm docs/project_structure.md để biết quy ước về đường dẫn và đầu ra. Thư mục report/, reports/ và các tệp ZIP là tài liệu đóng gói cục bộ, được bỏ qua khi thêm tệp mới vào Git.

@@ -12,3 +12,8 @@ data.zip
 
 .env
 .fuse_hidden*
+
+# Bao cao va tep dong goi
+report/
+reports/
+*.zip
